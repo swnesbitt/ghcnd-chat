@@ -116,6 +116,9 @@ export async function createGhcnd({ onActivity = () => {} } = {}) {
     CREATE TABLE obs_monthly (station VARCHAR, element VARCHAR, year INTEGER, month INTEGER, days INTEGER, mean DOUBLE, total DOUBLE, min DOUBLE, max DOUBLE);
     CREATE TABLE substituted (station VARCHAR, element VARCHAR, date DATE, source VARCHAR, source_name VARCHAR, distance_km DOUBLE);
     CREATE TABLE elements (element VARCHAR, units VARCHAR, description VARCHAR);
+    CREATE MACRO to_f(c) AS round(c * 9 / 5 + 32);
+    CREATE MACRO in_prcp(mm) AS round(mm / 25.4, 2);
+    CREATE MACRO in_snow(mm) AS round(mm / 25.4, 1);
     CREATE MACRO km(lat1, lon1, lat2, lon2) AS
       2 * 6371 * asin(sqrt(pow(sin(radians(lat2 - lat1) / 2), 2) + cos(radians(lat1)) * cos(radians(lat2)) * pow(sin(radians(lon2 - lon1) / 2), 2)));
   `);
@@ -1463,8 +1466,18 @@ export async function createGhcnd({ onActivity = () => {} } = {}) {
     return out.replace(/\b([A-Za-z_]\w*)\.(?=[A-Za-z_*"])/g, (m, a) => (bad.has(a.toLowerCase()) ? `${a}_.` : m));
   }
 
+  // A daily value converted to °F without rounding misses days exactly at a
+  // threshold (90 °F is stored as 32.2 °C, 89.96 °F), and models keep writing
+  // value*9/5+32: round it to whole °F, as US stations report it.
+  const RAW_F = [
+    /\(\s*((?:[A-Za-z_]\w*\.)?value)\s*\*\s*(?:9(?:\.0*)?\s*\/\s*5(?:\.0*)?|1\.8)\s*\)\s*\+\s*32(?:\.0*)?(?![\w.])/gi,
+    /(?<![\w.])((?:[A-Za-z_]\w*\.)?value)\s*\*\s*(?:9(?:\.0*)?\s*\/\s*5(?:\.0*)?|1\.8)\s*\+\s*32(?:\.0*)?(?![\w.])/gi,
+    /(?<![\w.*/])32(?:\.0*)?\s*\+\s*((?:[A-Za-z_]\w*\.)?value)\s*\*\s*(?:9(?:\.0*)?\s*\/\s*5(?:\.0*)?|1\.8)(?![\w.])/gi,
+  ];
+  const fixFahrenheit = (text) => RAW_F.reduce((t, re) => t.replace(re, (m, v) => `to_f(${v})`), text);
+
   async function select(sql, maxRows) {
-    const text = fixKeywordAliases(guardSql(sql));
+    const text = fixFahrenheit(fixKeywordAliases(guardSql(sql)));
     let table;
     try {
       table = await q(`SELECT * FROM (${text}) LIMIT ${maxRows + 1}`);

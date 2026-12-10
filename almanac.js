@@ -46,7 +46,8 @@ export function unitsFor(country) {
     return {
       us: true, t: "°F", p: "in", s: "in",
       temp: (c) => (isNum(c) ? c * 9 / 5 + 32 : null), precip: (mm) => (isNum(mm) ? mm / 25.4 : null), snow: (mm) => (isNum(mm) ? mm / 25.4 : null),
-      tSql: "value * 9 / 5 + 32", pSql: "value / 25.4", sSql: "value / 25.4",
+      // Rounded as US stations report: whole °F, hundredths and tenths of an inch.
+      tSql: "round(value * 9 / 5 + 32)", pSql: "round(value / 25.4, 2)", sSql: "round(value / 25.4, 1)",
       wet: 0.01, dd: 65, gddBase: 50, gddCap: 86, near: 2, pd: 2, sd: 1,
       frost: [{ label: "Frost (36°F)", thr: 36, key: "T36" }, { label: "Freeze (32°F)", thr: 32, key: "T32" }, { label: "Hard freeze (28°F)", thr: 28, key: "T28" }],
     };

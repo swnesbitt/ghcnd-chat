@@ -30,6 +30,7 @@ Tables:
 
 Data rules:
 - Units in obs: PRCP, SNOW, SNWD in mm; TMAX, TMIN, TAVG in °C. For US stations, answer in °F and inches with the metric value in parentheses, e.g. 99 °F (37.2 °C); elsewhere answer in metric, unless the user asks otherwise.
+- Converting for thresholds and counts: US stations report whole °F, hundredths of an inch of rain and tenths of an inch of snow, which GHCN stores rounded to 0.1 °C and 0.1 mm; converting back without rounding misses days exactly at a threshold (90 °F is stored as 32.2 °C, which is 89.96 °F). Always use to_f(value) (whole °F), in_prcp(value) (inches, 2 decimals) and in_snow(value) (inches, 1 decimal), e.g. count(*) FILTER (WHERE to_f(value) >= 90). Convert means and other statistics after computing them in °C or mm.
 - obs can hold several stations and elements at once; always filter by station and element.
 - A missing day is missing, not zero. For monthly, seasonal or annual totals and means, count the days present and exclude or flag periods with poor coverage (say what threshold you used, e.g., 90% of days).
 - m_flag 'T' marks trace precipitation, stored as 0.
